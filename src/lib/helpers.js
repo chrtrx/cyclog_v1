@@ -5,21 +5,23 @@
 
 // Wie viele km seit dem Service gefahren wurden.
 //
-// Rollen-Kilometer sind eine zweite, getrennte Zahl: bikes.km wird bei jedem
-// Sync aus dem Strava-Odometer ueberschrieben, und dort laufen Rollenfahrten
-// auf die Rolle statt auf das aufgesteckte Rad. Tracker, die drinnen
-// verschleissen (Antrieb), rechnen sie deshalb obendrauf; Bremsen, Reifen und
-// Fahrwerk lassen sie weg.
+// bike.km kommt vom Strava-Odometer und enthaelt die Indoor-Kilometer
+// bereits, sobald die Fahrt am richtigen Rad haengt. Mitzaehlen ist deshalb
+// der Normalfall. Nur wo der Haken fehlt - Bremsen, Reifen, Fahrwerk -, wird
+// der Indoor-Anteil seit dem letzten Service wieder abgezogen.
+//
+// Bewusst === false: Fehlt das Feld (alte Daten), wird mitgezaehlt. Das ist
+// die harmlosere Richtung - ein Tracker meldet sich zu frueh statt zu spaet.
 export function kmSince(tracker, bikeKm, indoorKm = 0) {
   const km = Number(bikeKm) || 0
   const start = Number(tracker?.km_at_start) || 0
   let done = Math.max(0, km - start)
-  if (tracker?.counts_indoor) {
+  if (tracker?.counts_indoor === false) {
     const ind = Number(indoorKm) || 0
     const indStart = Number(tracker?.indoor_km_at_start) || 0
-    done += Math.max(0, ind - indStart)
+    done -= Math.max(0, ind - indStart)
   }
-  return done
+  return Math.max(0, done)
 }
 
 // Wie viele Stunden seit dem Service gefahren wurden.

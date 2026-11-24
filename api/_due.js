@@ -44,8 +44,10 @@ export function pct(t, bikeKm, bikeHours = 0, indoorKm = 0) {
   const interval = Number(t?.interval_km)
   if (!interval || interval <= 0) return 0
   let done = Math.max(0, (Number(bikeKm) || 0) - (Number(t?.km_at_start) || 0))
-  if (t?.counts_indoor) {
-    done += Math.max(0, (Number(indoorKm) || 0) - (Number(t?.indoor_km_at_start) || 0))
+  // Siehe kmSince in src/lib/helpers.js: bike.km enthaelt die Indoor-km
+  // schon, abgezogen wird nur wo der Haken fehlt.
+  if (t?.counts_indoor === false) {
+    done = Math.max(0, done - Math.max(0, (Number(indoorKm) || 0) - (Number(t?.indoor_km_at_start) || 0)))
   }
   const p = done / interval
   return isFinite(p) && p > 0 ? Math.min(p, 1) : 0

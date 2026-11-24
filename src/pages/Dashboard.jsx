@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import {
   getBikes, addBike, updateBike, getTrackers, addTracker, updateTracker, deleteTracker,
   getServiceLogs, addServiceLog, syncStrava, getStravaStatus, getProfile,
-  getHoursByBike, getIndoorKmByBike, defaultCountsIndoor, getUnreadCount, SERVICE_TYPES, BIKE_TYPES,
+  getHoursByBike, getIndoorKmByBike, getUnreadCount, SERVICE_TYPES, BIKE_TYPES,
   getCustomServiceTypes, addCustomServiceType, deleteCustomServiceType,
   getRideConditions, addRideCondition, updateRideCondition,
   getRideMetrics, markRideMetricsConsumed, backfillRideMetrics,
@@ -348,10 +348,6 @@ export default function Dashboard() {
         interval_hours: isH ? svc.interval : null,
         km_at_start: activeBike.km,
         hours_at_start: isH ? hoursNow : 0,
-        // Antriebsteile verschleissen auf der Rolle, Bremsen/Reifen/Fahrwerk
-        // nicht. Nur eine Voreinstellung – umschaltbar am Tracker selbst.
-        counts_indoor: !isH && !isDate && defaultCountsIndoor(svc.cat),
-        indoor_km_at_start: activeBikeIndoor,
         note: '', start_date: new Date().toISOString(),
       }, { replace: !allowDuplicate })
       await addServiceLog(user.id, {
@@ -1069,7 +1065,7 @@ function EditTrackerSheet({ tracker, bikeKm, bikeHours, indoorKm = 0, onDone, on
   const [intervalH, setIH]      = useState(tracker.interval_hours || 100)
   const [intervalM, setIM]      = useState(tracker.interval_type === 'date' ? (tracker.interval_km || 3) : 3)
   const [note, setNote]         = useState(tracker.note || '')
-  const [indoor, setIndoor]     = useState(!!tracker.counts_indoor)
+  const [indoor, setIndoor]     = useState(tracker.counts_indoor !== false)
   const [armed, setArmed]       = useState(false)
 
   function save() {
@@ -1077,9 +1073,11 @@ function EditTrackerSheet({ tracker, bikeKm, bikeHours, indoorKm = 0, onDone, on
     // zaehlten alle bisherigen Rollen-Kilometer rueckwirkend mit und der
     // Tracker spraenge schlagartig weiter. Beim Ausschalten bleibt der Wert
     // stehen – er wird dann ohnehin nicht gelesen.
-    const ind = (!tracker.counts_indoor && indoor)
-      ? { counts_indoor: true, indoor_km_at_start: indoorKm }
-      : { counts_indoor: indoor }
+    // Beim AUSSCHALTEN den Indoor-Stand festhalten, sonst wuerden alle
+    // bisher drinnen gefahrenen Kilometer rueckwirkend abgezogen.
+    const ind = indoor
+      ? { counts_indoor: true }
+      : { counts_indoor: false, indoor_km_at_start: indoorKm }
     if (mode === 'h') {
       // Basis nur beim Umstellen AUF Stunden neu setzen – beim bloßen
       // Bearbeiten eines h-Trackers bleibt der Zähler erhalten.
@@ -1155,9 +1153,10 @@ function EditTrackerSheet({ tracker, bikeKm, bikeHours, indoorKm = 0, onDone, on
           <label className="ib-indoor">
             <input type="checkbox" checked={indoor} onChange={e => setIndoor(e.target.checked)} />
             <span>
-              Rolle mitzählen
-              <em>Kilometer vom Indoor-Training zählen auf diesen Tracker.
-              Sinnvoll beim Antrieb, nicht bei Bremsen, Reifen oder Fahrwerk.</em>
+              Indoor mitzählen
+              <em>Drinnen gefahrene Kilometer zählen auf diesen Tracker.
+              Bei Kette und Antrieb sinnvoll; bei Bremsen, Reifen und Fahrwerk
+              abschalten – die verschleißen auf der Rolle nicht.</em>
             </span>
           </label>
         )}

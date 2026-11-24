@@ -12,7 +12,7 @@
 // einen Lauf pro 24 h gedrosselt (profiles.metrics_backfill_at).
 
 import { getAdmin } from './_due.js'
-import { getAccessToken, isRideType } from './_strava.js'
+import { getAccessToken, isRideType, isIndoorRide } from './_strava.js'
 
 const PAGES = 2          // 2 × 200 = bis zu 400 jüngste Aktivitäten
 const PER_PAGE = 200
@@ -71,6 +71,7 @@ export default async function handler(req, res) {
           device_watts: !!a.device_watts,
           avg_hr: a.average_heartrate ? Math.round(a.average_heartrate) : null,
           avg_speed_kmh: a.average_speed ? Math.round(a.average_speed * 3.6 * 10) / 10 : null,
+          indoor: isIndoorRide(a),
           ride_date: a.start_date || new Date().toISOString(),
           consumed: true,  // Historie soll keine "Wie war die Fahrt?"-Abfragen auslösen
         })

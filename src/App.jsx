@@ -16,7 +16,6 @@ const Bikes           = lazy(() => import('./pages/Bikes'))
 const BikeDetail      = lazy(() => import('./pages/BikeDetail'))
 const More            = lazy(() => import('./pages/More'))
 const Setups          = lazy(() => import('./pages/Setups'))
-const Trainer         = lazy(() => import('./pages/Trainer'))
 const Feedback        = lazy(() => import('./pages/Feedback'))
 const Start           = lazy(() => import('./pages/Start'))
 const BikeFitArchive  = lazy(() => import('./pages/BikeFitArchive'))
@@ -80,7 +79,6 @@ function Gate() {
           <Route path="/bike/:bikeId" element={<BikeDetail />} />
           <Route path="/more" element={<More />} />
           <Route path="/setups" element={<Setups />} />
-          <Route path="/trainer" element={<Trainer />} />
           <Route path="/feedback" element={<Feedback />} />
           <Route path="/start" element={<Navigate to="/" replace />} />
           <Route path="/fit" element={<BikeFitArchive />} />

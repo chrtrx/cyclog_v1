@@ -5,6 +5,15 @@
 // item = ['new' | 'fix' | 'change', 'Text']
 export const CHANGELOG = [
   {
+    v: 27,
+    date: '24.11.2026',
+    items: [
+      ['change', 'Rollen-Kilometer laufen jetzt ohne Zutun: Ordne die Einheit in Strava dem Rad zu, das draufstand – Cyclog erkennt am Strava-Eintrag selbst, dass es eine Indoor-Fahrt war. Kein Aufstecken und kein Umschalten mehr in der App'],
+      ['change', 'Pro Tracker nur noch ein Haken „Indoor mitzählen" (Räder → Rad → Indoor). Kette an lassen, Bremsen und Reifen abschalten – die verschleißen drinnen nicht'],
+      ['fix', 'Die Rolle als eigenes Rad samt Aufsteck-Verlauf ist entfallen. Sie verlangte einen Schalter, den man beim Radwechsel vergessen konnte, und dann landeten die Kilometer still auf der falschen Kette'],
+    ],
+  },
+  {
     v: 25,
     date: '30.10.2026',
     items: [

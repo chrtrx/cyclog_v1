@@ -5,6 +5,14 @@
 // item = ['new' | 'fix' | 'change', 'Text']
 export const CHANGELOG = [
   {
+    v: 28,
+    date: '26.12.2026',
+    items: [
+      ['fix', 'Rollen-Kilometer aus der Vergangenheit wurden nicht erkannt: Das Indoor-Kennzeichen kam nur an neue Fahrten, bestehende blieben außen vor. Der Strava-Abgleich trägt es jetzt nach'],
+      ['fix', 'Stunden-Tracker konnten ab rund 1.000 erfassten Fahrten eine zu niedrige Basis bekommen und zu früh anschlagen – die Fahrten werden jetzt vollständig geladen'],
+    ],
+  },
+  {
     v: 27,
     date: '24.11.2026',
     items: [

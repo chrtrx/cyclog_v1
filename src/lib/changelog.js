@@ -5,6 +5,13 @@
 // item = ['new' | 'fix' | 'change', 'Text']
 export const CHANGELOG = [
   {
+    v: 29,
+    date: '26.12.2026',
+    items: [
+      ['new', 'Kacheln oben im Start-Bildschirm: Was als Nächstes ansteht (mit Rad und Restkilometern), wie viel du auf der Rolle gefahren bist, und wie viele Tracker bald fällig sind. Die oberste Kachel führt direkt zum Tracker'],
+    ],
+  },
+  {
     v: 28,
     date: '26.12.2026',
     items: [

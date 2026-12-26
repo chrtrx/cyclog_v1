@@ -87,23 +87,33 @@ export default async function handler(req, res) {
       if (insErr) throw insErr
     }
 
-    // Rad-Zuordnung bestehender Zeilen nachziehen: Wird eine Fahrt in Strava
-    // nachträglich einem anderen Rad zugeordnet, schickt Strava dafür kein
-    // Webhook-Event – hier wandert die bike_id beim nächsten Lauf mit.
+    // Rad-Zuordnung UND Indoor-Kennzeichen bestehender Zeilen nachziehen.
+    //
+    // Zwei Gründe: Wird eine Fahrt in Strava nachträglich einem anderen Rad
+    // zugeordnet, schickt Strava dafür kein Webhook-Event. Und das
+    // Indoor-Kennzeichen gibt es erst seit Migration 027 – alle vorher
+    // erfassten Fahrten stehen auf false, auch die Rolleneinheiten.
+    //
+    // Nicht über den Upsert oben: Der läuft bewusst insert-only, damit
+    // frische Webhook-Zeilen ihren offenen consumed-Status behalten.
     let moved = 0
     if (rows.length) {
-      const wanted = new Map(rows.map(r => [String(r.strava_activity_id), r.bike_id]))
+      const wanted = new Map(rows.map(r => [String(r.strava_activity_id), r]))
       const { data: existing } = await admin.from('ride_metrics')
-        .select('id,strava_activity_id,bike_id')
+        .select('id,strava_activity_id,bike_id,indoor')
         .in('strava_activity_id', rows.map(r => r.strava_activity_id))
-      const toMove = (existing || []).filter((r) => {
+      const toFix = []
+      for (const r of existing || []) {
         const want = wanted.get(String(r.strava_activity_id))
-        return want !== undefined && want !== r.bike_id
-      })
-      await Promise.all(toMove.map((r) =>
-        admin.from('ride_metrics')
-          .update({ bike_id: wanted.get(String(r.strava_activity_id)) }).eq('id', r.id)))
-      moved = toMove.length
+        if (!want) continue
+        const patch = {}
+        if (want.bike_id !== r.bike_id) patch.bike_id = want.bike_id
+        if (want.indoor !== r.indoor) patch.indoor = want.indoor
+        if (Object.keys(patch).length) toFix.push({ id: r.id, patch })
+      }
+      await Promise.all(toFix.map(({ id, patch }) =>
+        admin.from('ride_metrics').update(patch).eq('id', id)))
+      moved = toFix.length
     }
 
     // Stunden-Basis bestehender h-Tracker korrigieren: Fahrzeit vor dem
@@ -114,8 +124,24 @@ export default async function handler(req, res) {
     const { data: hTrackers } = await admin.from('trackers')
       .select('id,bike_id,start_date').eq('user_id', userId).eq('interval_type', 'h')
     if (hTrackers?.length) {
-      const { data: allRides } = await admin.from('ride_metrics')
-        .select('bike_id,ride_date,moving_time_s').eq('user_id', userId)
+      // Seitenweise laden. PostgREST schneidet eine Abfrage ohne range bei
+      // 1000 Zeilen ab – und zwar still. Daraus berechnet sich hier
+      // hours_at_start; wäre die Liste unvollständig, bekämen Stunden-Tracker
+      // eine zu niedrige Basis und spränge zu früh an, ohne dass es
+      // auffiele. Genau dieser Fehler hat die Fahrstunden schon einmal
+      // getroffen (siehe Migration 021).
+      const allRides = []
+      for (let from = 0; ; from += 1000) {
+        const { data: page, error: pErr } = await admin.from('ride_metrics')
+          .select('bike_id,ride_date,moving_time_s')
+          .eq('user_id', userId)
+          .order('ride_date', { ascending: true })
+          .range(from, from + 999)
+        if (pErr) throw pErr
+        if (!page?.length) break
+        allRides.push(...page)
+        if (page.length < 1000) break
+      }
       const ridesByBike = {}
       for (const r of allRides || []) {
         if (r.bike_id) (ridesByBike[r.bike_id] ||= []).push(r)

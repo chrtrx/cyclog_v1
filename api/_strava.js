@@ -50,6 +50,20 @@ export function isRideType(activity) {
   return !!activity && RIDE_TYPES.has(activity.type)
 }
 
+// War die Fahrt drinnen? Strava markiert MyWhoosh-/Zwift-Einheiten als
+// VirtualRide - das ist der verlaessliche Marker.
+//
+// activity.trainer ist es NICHT: An echten Rolleneinheiten steht dort false,
+// gesetzt ist es stattdessen an Kraft- und Dehn-Einheiten (sport_type
+// "Workout"). An den Aktivitaeten des Nutzers geprueft.
+//
+// sport_type ist das aktuelle Feld, type das abgeloeste; beide pruefen,
+// damit auch aeltere Antworten erkannt werden.
+export function isIndoorRide(activity) {
+  if (!activity) return false
+  return activity.sport_type === 'VirtualRide' || activity.type === 'VirtualRide'
+}
+
 // Für alle Verbindungen ohne athlete_id diese über /athlete nachtragen.
 export async function backfillAthleteIds(admin) {
   const { data: toks } = await admin.from('strava_tokens').select('*').is('athlete_id', null)

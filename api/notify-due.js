@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       const needsHours = list.some(({ t }) => t.interval_type === 'h')
       const hours = needsHours ? await hoursByBike(admin, uid) : {}
       // Dito fuer die Rolle: nur abfragen, wenn ueberhaupt ein Tracker sie mitzaehlt.
-      const needsIndoor = list.some(({ t }) => t.counts_indoor)
+      const needsIndoor = list.some(({ t }) => t.counts_indoor === false)
       const indoor = needsIndoor ? await indoorKmByBike(admin, uid) : {}
       itemsByUser[uid] = list.map(({ t, bike }) => ({
         t, bike, p: pct(t, bike.km, hours[bike.id] || 0, indoor[bike.id] || 0),

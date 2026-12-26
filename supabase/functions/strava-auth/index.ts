@@ -12,6 +12,18 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const CLIENT_ID = Deno.env.get('STRAVA_CLIENT_ID')!
 const CLIENT_SECRET = Deno.env.get('STRAVA_CLIENT_SECRET')!
 
+// Wer ruft auf? Die Nutzer-ID kommt aus der geprüften Anmeldung, nie aus der Anfrage.
+const bearer = (req: Request) => (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
+async function signedInUser(supabase: any, token: string): Promise<string | null> {
+  if (!token) return null
+  const { data, error } = await supabase.auth.getUser(token)
+  return error ? null : data?.user?.id ?? null
+}
+const denied = () => new Response(
+  JSON.stringify({ error: 'Bitte neu anmelden' }),
+  { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+)
+
 Deno.serve(async (req) => {
   // CORS
   if (req.method === 'OPTIONS') {
@@ -19,7 +31,14 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { code, userId } = await req.json()
+    const { code } = await req.json()
+
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    )
+    const userId = await signedInUser(supabase, bearer(req))
+    if (!userId) return denied()
 
     // 1) Code gegen Token tauschen
     const tokenRes = await fetch('https://www.strava.com/oauth/token', {
@@ -35,11 +54,6 @@ Deno.serve(async (req) => {
     const token = await tokenRes.json()
 
     // 2) Token in DB speichern (mit Service Role Key)
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    )
-
     await supabase.from('strava_tokens').upsert({
       user_id: userId,
       access_token: token.access_token,

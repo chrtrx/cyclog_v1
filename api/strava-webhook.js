@@ -5,7 +5,7 @@ import {
   getAdmin, configureWebPush, pct, sendToSubscriptions,
   evaluateBucket, buildKmChanges, composePush, hoursByBike, indoorKmByBike, syncStravaUser, updateNotifiedKm, logNotification,
 } from './_due.js'
-import { fetchActivityDetail, isRaceActivity, isRideType } from './_strava.js'
+import { fetchActivityDetail, isRaceActivity, isRideType, isIndoorRide } from './_strava.js'
 
 // Rad zur Strava-Ausrüstung der Aktivität finden.
 async function bikeIdForActivity(admin, userId, activity) {
@@ -33,6 +33,7 @@ async function recordRideMetrics(admin, userId, activity) {
       device_watts: !!activity.device_watts,
       avg_hr: activity.average_heartrate ? Math.round(activity.average_heartrate) : null,
       avg_speed_kmh: activity.average_speed ? Math.round(activity.average_speed * 3.6 * 10) / 10 : null,
+      indoor: isIndoorRide(activity),
       ride_date: activity.start_date || new Date().toISOString(),
     }, { onConflict: 'strava_activity_id' })
   } catch (e) {

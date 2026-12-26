@@ -293,18 +293,24 @@ export default function Dashboard() {
   // Dashboard-Übersicht: alle fälligen/bald fälligen über alle Bikes.
   // Stunden je Rad müssen hier mit einfließen, sonst zählen Stunden-Tracker
   // nie als fällig (sie standen ohne bikeHours dauerhaft bei 0 %).
-  const { dueCount, soonCount, firstDue } = useMemo(() => {
+  const { dueCount, soonCount, firstDue, nextUp, indoorTotal } = useMemo(() => {
     const bikeById = {}
     for (const b of bikes) bikeById[b.id] = b
-    let due = 0, soon = 0, first = null
+    let due = 0, soon = 0, first = null, next = null
     for (const t of trackers) {
       const bike = bikeById[t.bike_id]
       if (!bike) continue
-      const st = statusOf(pct(t, bike.km, hoursMap[bike.id] || 0, indoorMap[bike.id] || 0))
+      const p = pct(t, bike.km, hoursMap[bike.id] || 0, indoorMap[bike.id] || 0)
+      const st = statusOf(p)
       if (st === 'crit') { due++; if (!first) first = { tracker: t, bike } }
       else if (st === 'warn') soon++
+      // Der am weitesten fortgeschrittene, noch nicht faellige Tracker –
+      // das ist die Frage "was kommt als Nächstes auf mich zu?".
+      if (p < 1 && (!next || p > next.p)) next = { tracker: t, bike, p }
     }
-    return { dueCount: due, soonCount: soon, firstDue: first }
+    // Rollen-Kilometer über alle Räder, für die Indoor-Kachel.
+    const indoor = Object.values(indoorMap).reduce((a, b) => a + (Number(b) || 0), 0)
+    return { dueCount: due, soonCount: soon, firstDue: first, nextUp: next, indoorTotal: indoor }
   }, [trackers, bikes, hoursMap, indoorMap])
 
   async function handleSync() {
@@ -490,6 +496,51 @@ export default function Dashboard() {
                 {soonCount > 0 && <div className="sb-item warn"><span className="sb-num">{soonCount}</span> bald fällig</div>}
               </div>
             )}
+
+            {/* Widgets: beantworten auf einen Blick "was steht an?" –
+                ausschließlich aus Daten, die ohnehin schon geladen sind. */}
+            <div className="wgt-row">
+              {(nextUp || firstDue) && (() => {
+                const w = firstDue || nextUp
+                const t = w.tracker
+                const isDue = !!firstDue
+                const isH = t.interval_type === 'h'
+                const isDate = t.interval_type === 'date'
+                let rest = null
+                if (!isDue && !isDate) {
+                  const done = isH
+                    ? hoursSince(t, hoursMap[w.bike.id] || 0)
+                    : kmSince(t, w.bike.km, indoorMap[w.bike.id] || 0)
+                  const iv = isH ? (t.interval_hours || 0) : (t.interval_km || 0)
+                  const left = Math.max(0, iv - done)
+                  rest = isH ? `noch ${fmtH(left)} h` : `noch ${fmtKm(left)} km`
+                }
+                return (
+                  <button className={`wgt ${isDue ? 'crit' : ''}`}
+                    onClick={() => { setActiveBikeId(w.bike.id); setDueTracker(isDue ? t : null); if (!isDue) setEditTracker(t) }}>
+                    <span className="wgt-l">{isDue ? 'Überfällig' : 'Als Nächstes'}</span>
+                    <span className="wgt-v">{t.icon} {t.title}</span>
+                    <span className="wgt-s">{w.bike.name}{rest ? ` · ${rest}` : ''}</span>
+                  </button>
+                )
+              })()}
+
+              {indoorTotal > 0 && (
+                <div className="wgt">
+                  <span className="wgt-l">Indoor</span>
+                  <span className="wgt-v">{fmtKm(indoorTotal)} km</span>
+                  <span className="wgt-s">auf der Rolle gefahren</span>
+                </div>
+              )}
+
+              {soonCount > 0 && (
+                <div className="wgt warn">
+                  <span className="wgt-l">Bald fällig</span>
+                  <span className="wgt-v">{soonCount}</span>
+                  <span className="wgt-s">{soonCount === 1 ? 'Tracker' : 'Tracker'} über 75 %</span>
+                </div>
+              )}
+            </div>
 
             {/* Bike Selector */}
             <div className="bike-chips">
@@ -1225,6 +1276,21 @@ function DashStyles() {
       .tc-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 12px; align-items:start; }
     }
     .status-banner { display:flex;gap:8px;margin-bottom:14px; }
+    /* Kachelreihe: waagerecht scrollbar, damit auf dem Handy nichts
+       gestaucht wird und auf dem Tablet alles nebeneinander Platz hat. */
+    .wgt-row { display:flex;gap:8px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch; }
+    .wgt-row::-webkit-scrollbar { display:none; }
+    .wgt { flex:0 0 auto;min-width:148px;max-width:220px;display:flex;flex-direction:column;gap:3px;text-align:left;
+           background:var(--panel);border:1px solid var(--line);padding:11px 12px; }
+    .wgt.crit { border-color:var(--crit); }
+    .wgt.warn { border-color:color-mix(in srgb, var(--warn) 50%, transparent); }
+    .wgt-l { font-family:var(--mono);font-size:0.5937rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink3); }
+    .wgt.crit .wgt-l { color:var(--crit); }
+    .wgt.warn .wgt-l { color:var(--warn); }
+    .wgt-v { font-family:var(--sans);font-size:0.875rem;font-weight:800;color:var(--ink1);letter-spacing:.2px;
+             overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+    .wgt-s { font-family:var(--mono);font-size:0.625rem;color:var(--ink3);
+             overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
     .sb-item { flex:1;padding:12px;font-family:var(--mono);font-weight:700;font-size:0.75rem;letter-spacing:.5px;text-transform:uppercase;display:flex;align-items:center;gap:7px;justify-content:center;border:1px solid;cursor:pointer; }
     button.sb-item { font-family:var(--mono); }
     .sb-item.crit { background:color-mix(in srgb, var(--crit) 8%, transparent);color:var(--crit);border-color:color-mix(in srgb, var(--crit) 35%, transparent); }

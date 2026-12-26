@@ -5,6 +5,13 @@
 // item = ['new' | 'fix' | 'change', 'Text']
 export const CHANGELOG = [
   {
+    v: 30,
+    date: '26.12.2026',
+    items: [
+      ['new', 'Zahl am App-Symbol: Wie bei Mail steht jetzt auf dem Cyclog-Symbol, wie viele Tracker überfällig sind – auch ohne die App zu öffnen. Sie zieht bei jeder Benachrichtigung mit und verschwindet, sobald alles erledigt ist'],
+    ],
+  },
+  {
     v: 29,
     date: '26.12.2026',
     items: [

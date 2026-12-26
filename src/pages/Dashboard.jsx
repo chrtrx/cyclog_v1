@@ -41,6 +41,7 @@ function computeIntervalSuggestions(logs) {
 }
 import { track } from '../lib/track'
 import { BIKE_ICONS, fmtKm, fmtH, kmSince, hoursSince, pct, statusOf, summarizeConditions, suggestIntensity } from '../lib/helpers'
+import { setBadge } from '../lib/badge'
 import { fetchStravaGear } from '../lib/stravaGear'
 import { Sheet, Field, BtnGreen, BtnDelete, Empty } from '../components/ui'
 import TrackerCard from '../components/TrackerCard'
@@ -312,6 +313,11 @@ export default function Dashboard() {
     const indoor = Object.values(indoorMap).reduce((a, b) => a + (Number(b) || 0), 0)
     return { dueCount: due, soonCount: soon, firstDue: first, nextUp: next, indoorTotal: indoor }
   }, [trackers, bikes, hoursMap, indoorMap])
+
+  // Zahl am App-Symbol: so viele Tracker sind ueberfaellig. Laeuft bei jeder
+  // Aenderung mit, auch auf 0 – sonst bliebe das Abzeichen nach dem Erledigen
+  // stehen und waere schlimmer als keines.
+  useEffect(() => { setBadge(dueCount) }, [dueCount])
 
   async function handleSync() {
     track('sync_manual')

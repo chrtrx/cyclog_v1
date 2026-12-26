@@ -107,11 +107,14 @@ export function composePush(bucket, kmChanges, everyRide) {
   const dueMsg = buildDueMessage(bucket)
   const showKm = everyRide && kmChanges.length > 0
   if (!dueMsg && !showKm) return null
+  // Zahl fuer das Abzeichen am App-Symbol. Immer mitschicken, auch 0 - sonst
+  // bliebe nach dem letzten erledigten Tracker die alte Zahl stehen.
+  const badge = bucket?.due?.length || 0
   const kmText = kmChanges.map((c) => `${c.name} ${c.delta > 0 ? '+' : '−'}${Math.abs(c.delta)} km`).join(' · ')
-  if (dueMsg && showKm) return { title: dueMsg.title, body: `${kmText} · ${dueMsg.body}`, url: '/', tag: 'cyclog-due' }
-  if (dueMsg) return dueMsg
+  if (dueMsg && showKm) return { title: dueMsg.title, body: `${kmText} · ${dueMsg.body}`, url: '/', tag: 'cyclog-due', badge }
+  if (dueMsg) return { ...dueMsg, badge }
   const hasDown = kmChanges.some((c) => c.delta < 0)
-  return { title: hasDown ? '🔁 Fahrt umgebucht' : '📈 Tracker aktualisiert', body: kmText, url: '/', tag: 'cyclog-km' }
+  return { title: hasDown ? '🔁 Fahrt umgebucht' : '📈 Tracker aktualisiert', body: kmText, url: '/', tag: 'cyclog-km', badge }
 }
 
 // Gesendete Push zusätzlich in der Inbox-Tabelle ablegen (für die In-App-Liste).

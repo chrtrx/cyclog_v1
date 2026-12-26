@@ -16,6 +16,15 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil((async () => {
     await self.registration.showNotification(title, options)
+    // Zahl am App-Symbol mitziehen, auch wenn die App geschlossen ist –
+    // genau dafuer ist das Abzeichen da. Nur wenn der Server eine Zahl
+    // mitschickt; sonst bleibt der letzte Stand stehen.
+    if (typeof data.badge === 'number' && self.navigator) {
+      try {
+        if (data.badge > 0) await self.navigator.setAppBadge(data.badge)
+        else await self.navigator.clearAppBadge()
+      } catch (e) { /* nicht unterstuetzt */ }
+    }
     // Offene App-Fenster zusätzlich informieren → In-App-Banner, falls die
     // System-Benachrichtigung im Vordergrund nicht angezeigt wird.
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
